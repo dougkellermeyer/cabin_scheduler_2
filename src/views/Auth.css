@@ -4,7 +4,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg);
+  background: var(--bg) url("/cabin-dock.webp") 40% 35% / cover no-repeat;
   padding: 20px;
 }
 
@@ -14,6 +14,8 @@
   width: 100%;
   max-width: 400px;
   padding: 32px;
+  border-radius: 8px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
 }
 
 .auth-header {

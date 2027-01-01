@@ -1,21 +1,28 @@
 import "./globals.css";
 import Providers from "./providers";
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { siteConfig } from "@/config/site";
 import { themeInitScript } from "@/lib/theme";
 
-export const metadata = {
+// Vercel sets this to the site's live address.
+const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+const siteUrl = productionHost ? `https://${productionHost}` : "http://localhost:3000";
+
+export const metadata: Metadata = {
   title: siteConfig.name,
   description: siteConfig.description,
-  metadataBase: new URL(siteConfig.url),
+  metadataBase: new URL(siteUrl),
   openGraph: {
     title: siteConfig.name,
     description: siteConfig.description,
-    url: siteConfig.url,
+    url: "/",
     siteName: siteConfig.name,
     type: "website",
   },
+  // Keeps the site out of search results.
+  robots: { index: false, follow: false },
 };
 
 type RootLayoutProps = {

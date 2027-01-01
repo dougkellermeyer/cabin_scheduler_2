@@ -41,7 +41,7 @@ A private scheduling app for the Kellermeyer and Aubrey family cabins, built wit
 | --- | --- |
 | App name, description, footer, nav links, default dark mode, accent palette | [`src/config/site.ts`](src/config/site.ts) |
 | Colours, fonts, spacing tokens | [`src/app/theme.css`](src/app/theme.css) |
-| Favicon | [`src/app/icon.svg`](src/app/icon.svg) |
+| Favicon and phone icon | [`src/app/icon.png`](src/app/icon.png), [`src/app/apple-icon.png`](src/app/apple-icon.png) |
 | Cabin page and calendar | [`src/app/(app)/[cabin]/page.tsx`](<src/app/(app)/[cabin]/page.tsx>), [`BookingCalendar.tsx`](src/views/BookingCalendar.tsx) |
 | Profile columns | `user_profiles` in the schema, [`AuthContext.tsx`](src/contexts/AuthContext.tsx), [`/api/profile`](src/app/api/profile/route.ts) |
 

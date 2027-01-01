@@ -14,8 +14,8 @@ export type NavItem = {
 
 export const siteConfig = {
   name: "Cabin Scheduler",
-  description: "Scheduling and info for the Kellermeyer and Aubrey family cabins.",
-  url: "http://localhost:3000",
+  // Public: shown in link previews and on the login page, so keep it generic.
+  description: "Book your time at the cabin!",
   footer: "",
 
   // Shows "Forgot password?" on the login page. Set up custom SMTP in Supabase
