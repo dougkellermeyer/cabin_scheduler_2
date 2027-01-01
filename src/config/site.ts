@@ -13,7 +13,7 @@ export type NavItem = {
 };
 
 export const siteConfig = {
-  name: "Cabin Scheduler",
+  name: "Cabin Scheduler - Book your time at the cabin.",
   // Public: shown in link previews and on the login page, so keep it generic.
   description: "Book your time at the cabin!",
   footer: "",
