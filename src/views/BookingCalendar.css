@@ -80,6 +80,72 @@
   margin-top: 16px;
 }
 
+/* ── Opening & closing checklists ── */
+.checklist-preview {
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border-left: 4px solid var(--accent);
+}
+
+.checklists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 0 12px;
+  align-items: start;
+}
+
+.checklist {
+  list-style: none;
+}
+
+.checklist li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.checklist label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 8px;
+  font-size: 11pt;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.checklist input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+
+.checklist input:checked + span {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.checklist-count {
+  font-weight: normal;
+}
+
+.checklist-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.checklist-add .input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
 /* ── Calendar ── */
 .container--wide {
   max-width: 1280px;

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getCabinPages, getCabins } from "@/lib/cabins";
 import CabinTabs from "@/components/CabinTabs";
 import CabinInfo from "@/views/CabinInfo";
+import OpeningClosing from "@/views/OpeningClosing";
 
 type PageProps = { params: Promise<{ cabin: string; page: string }> };
 
@@ -19,7 +20,11 @@ export default async function Page({ params }: PageProps) {
     <div className="container container--wide">
       <div className="main">
         <CabinTabs cabins={cabins} cabin={cabin} pages={pages} currentPage={page.slug} />
-        <CabinInfo key={page.id} page={page} />
+        {page.slug === "opening-closing" ? (
+          <OpeningClosing key={page.id} page={page} />
+        ) : (
+          <CabinInfo key={page.id} page={page} />
+        )}
       </div>
     </div>
   );
