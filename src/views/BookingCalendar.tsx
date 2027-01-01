@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
@@ -14,6 +14,7 @@ import {
   countDays,
   daysInMonth,
   firstWeekday,
+  easternNow,
   formatRange,
   toDateString,
 } from "@/lib/dates";
@@ -35,20 +36,23 @@ const formatStay = (start: string, end: string) => {
   return `${formatRange(start, end)} (${days} ${days === 1 ? "day" : "days"})`;
 };
 
-const BookingCalendar = ({ cabinId, bookings, now }: BookingCalendarProps) => {
+const BookingCalendar = ({ cabinId, bookings, now: initialNow }: BookingCalendarProps) => {
+  const [now, setNow] = useState(initialNow);
   const today = now.slice(0, 10);
   const year = Number(now.slice(0, 4));
   // Past years are view only. Last year is always reachable, older ones if they have stays.
   const firstYear = Math.min(year - 1, ...bookings.map((b) => Number(b.start_date.slice(0, 4))));
 
-  const { user } = useAuth();
+  const beforeJune = now < `${year}-06-01T09:00`;
+
+  const { user, userProfile } = useAuth();
   const router = useRouter();
   const { showToast, toastElement } = useToast();
 
   const [viewYear, setViewYear] = useState(year);
   const [month, setMonth] = useState(Number(now.slice(5, 7)));
   const isPastYear = viewYear < year;
-  const limitApplies = !isPastYear && now < `${year}-06-01T09:00`;
+  const limitApplies = !isPastYear && beforeJune;
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [notes, setNotes] = useState("");
@@ -69,6 +73,28 @@ const BookingCalendar = ({ cabinId, bookings, now }: BookingCalendarProps) => {
       setMonth(next);
     }
   };
+
+  // Keep the clock live, so the limit lifts on June 1 at 9:00 without a refresh.
+  useEffect(() => {
+    const tick = () => setNow(easternNow());
+    tick();
+    const timer = setInterval(tick, 5000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Pick up other people's changes when someone comes back to the page.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") router.refresh();
+    };
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, [router]);
+
+  // On phones the form is off screen, below the calendar.
+  useEffect(() => {
+    if (editing) formRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [editing]);
 
   const bookingOn = (date: string) =>
     bookings.find((b) => b.start_date <= date && date <= b.end_date);
@@ -97,8 +123,6 @@ const BookingCalendar = ({ cabinId, bookings, now }: BookingCalendarProps) => {
     setNotes(booking.notes ?? "");
     setPickingEnd(false);
     setError("");
-    // On phones the form is off screen, below the calendar.
-    formRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
 
   // First click picks the first day, a second click on a later day picks the last.
@@ -174,18 +198,39 @@ const BookingCalendar = ({ cabinId, bookings, now }: BookingCalendarProps) => {
   const monthStart = toDateString(viewYear, month, 1);
   const monthEnd = toDateString(viewYear, month, daysInMonth(viewYear, month));
 
-  const daysBooked = (family: string) =>
+  // Days of a stay that fall in one month.
+  const daysWithin = (from: string, to: string, y: number, m: number) => {
+    const first = toDateString(y, m, 1);
+    const last = toDateString(y, m, daysInMonth(y, m));
+    if (from > last || to < first) return 0;
+    return countDays(from > first ? from : first, to < last ? to : last);
+  };
+
+  const daysBooked = (family: string, y: number, m: number, ignoreId?: string) =>
     bookings
-      .filter((b) => b.family === family && b.start_date <= monthEnd && b.end_date >= monthStart)
-      .reduce(
-        (total, b) =>
-          total +
-          countDays(
-            b.start_date > monthStart ? b.start_date : monthStart,
-            b.end_date < monthEnd ? b.end_date : monthEnd
-          ),
-        0
-      );
+      .filter((b) => b.family === family && b.id !== ignoreId)
+      .reduce((total, b) => total + daysWithin(b.start_date, b.end_date, y, m), 0);
+
+  const myFamily = userProfile?.family;
+  const daysLeft = (m: number) =>
+    myFamily && beforeJune ? MAX_DAYS - daysBooked(myFamily, year, m, editing?.id) : Infinity;
+
+  // This family has no days left in the month on screen.
+  const monthIsFull = !isPastYear && daysLeft(month) <= 0;
+
+  // The first month where the picked dates go over the family's limit.
+  const overLimitMonth =
+    start && end
+      ? MONTHS.findIndex((_, m) => {
+          const picked = daysWithin(start, end, year, m + 1);
+          return picked > 0 && picked > daysLeft(m + 1);
+        }) + 1
+      : 0;
+  const overLimitLeft = overLimitMonth ? Math.max(0, daysLeft(overLimitMonth)) : 0;
+
+  // Nothing can be booked in a month that's over.
+  const monthIsOver = monthEnd < today;
+  const showForm = Boolean(editing || start) || (!monthIsOver && !monthIsFull);
 
   const listed = bookings.filter((b) =>
     isPastYear ? b.start_date.startsWith(`${viewYear}-`) : b.end_date >= today
@@ -213,20 +258,28 @@ const BookingCalendar = ({ cabinId, bookings, now }: BookingCalendarProps) => {
               &rsaquo;
             </button>
             <h1 className="booking-month">{MONTHS[month - 1]} {viewYear}</h1>
-            {isPastYear && (
-              <button className="month-nav-back" type="button" onClick={() => setViewYear(year)}>
-                Back to {year}
-              </button>
-            )}
           </div>
           <div className="family-totals">
-            {FAMILIES.map((family) => (
-              <span key={family} className="family-total">
-                <span className={`family-dot family-${family.toLowerCase()}`} />
-                {family}: {daysBooked(family)}
-                {limitApplies ? ` of ${MAX_DAYS}` : ""} days in {MONTHS[month - 1]}
-              </span>
-            ))}
+            {FAMILIES.map((family) => {
+              const booked = daysBooked(family, viewYear, month);
+              const full = limitApplies && booked >= MAX_DAYS;
+              return (
+                <div
+                  key={family}
+                  className={`family-total family-${family.toLowerCase()}${full ? " family-total--full" : ""}`}
+                >
+                  <span>
+                    <strong>{family}</strong> {booked}
+                    {limitApplies ? ` of ${MAX_DAYS}` : ""} days{full ? ", full" : ""}
+                  </span>
+                  {limitApplies && (
+                    <span className="family-meter">
+                      <span style={{ width: `${Math.min(100, (booked / MAX_DAYS) * 100)}%` }} />
+                    </span>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -261,6 +314,7 @@ const BookingCalendar = ({ cabinId, bookings, now }: BookingCalendarProps) => {
               "calendar-day",
               taken && `family-${booking.family.toLowerCase()}`,
               mine && "calendar-day--mine",
+              taken && booking.user_id !== user?.id && "calendar-day--other",
               selected && "calendar-day--selected",
               date === today && "calendar-day--today",
             ]
@@ -272,7 +326,7 @@ const BookingCalendar = ({ cabinId, bookings, now }: BookingCalendarProps) => {
                 key={date}
                 type="button"
                 className={className}
-                disabled={!mine && (Boolean(taken) || date < today)}
+                disabled={!mine && (Boolean(taken) || date < today || monthIsFull)}
                 aria-pressed={Boolean(selected)}
                 title={taken ? booking.notes ?? undefined : undefined}
                 aria-label={`${MONTHS[month - 1]} ${i + 1}${mine ? ", edit your booking" : taken ? `, booked by ${bookerName(booking)}` : ""}`}
@@ -298,100 +352,129 @@ const BookingCalendar = ({ cabinId, bookings, now }: BookingCalendarProps) => {
       </div>
 
       <div>
-        <div className="section" ref={formRef}>
-          <div className="section-header">{editing ? "Edit your booking" : "Book a stay"}</div>
-          <form className="section-body booking-form" onSubmit={handleSubmit}>
-            <p className="item-meta">
-              {editing
-                ? "Change the dates or notes below, then save. You can also tap a new first and last day on the calendar."
-                : "Tap your first and last day on the calendar, or type the dates. Both days are yours, all day. To change a booking, tap it on the calendar."}
-            </p>
-            {error && <div className="auth-error" role="alert">{error}</div>}
-            <label>
-              First day
-              <input
-                className="input"
-                type="date"
-                value={start}
-                min={editing && editing.start_date < today ? editing.start_date : today}
-                max={`${year}-12-31`}
-                onChange={(e) => {
-                  setStart(e.target.value);
-                  if (!end || end < e.target.value) setEnd(e.target.value);
-                  setPickingEnd(false);
-                }}
-                required
-              />
-            </label>
-            <label>
-              Last day
-              <input
-                className="input"
-                type="date"
-                value={end}
-                min={start || today}
-                max={`${year}-12-31`}
-                onChange={(e) => {
-                  setEnd(e.target.value);
-                  setPickingEnd(false);
-                }}
-                required
-              />
-            </label>
-            <label>
-              Notes (optional, everyone can see these)
-              <textarea
-                className="input"
-                rows={2}
-                maxLength={1000}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-              />
-            </label>
-            {conflict && (
-              <div className="auth-error" role="alert">
-                {bookerName(conflict)} has {formatRange(conflict.start_date, conflict.end_date)}.
-              </div>
-            )}
-            <button className="btn" type="submit" disabled={saving || Boolean(conflict)}>
-              {saving
-                ? "Saving..."
-                : editing
-                  ? "Save changes"
-                  : start && end && end >= start
-                    ? `Book ${countDays(start, end)} ${start === end ? "day" : "days"}`
-                    : "Book"}
-            </button>
-            {editing ? (
-              <>
-                <button
-                  className="btn btn--secondary"
-                  type="button"
-                  onClick={clearForm}
-                  disabled={saving}
-                >
-                  Stop editing
-                </button>
-                <div className="booking-form-cancel">
+        {!showForm && !monthIsOver && (
+          <div className="section">
+            <div className="section-header">No days left in {MONTHS[month - 1]}</div>
+            <div className="section-body month-full">
+              <p>
+                The {myFamily} family has booked all {MAX_DAYS} of its days in {MONTHS[month - 1]}.
+              </p>
+              <p>
+                You can book more starting <strong>June 1 at 9:00 am</strong>, or pick another month
+                now.
+              </p>
+            </div>
+          </div>
+        )}
+        {showForm && (
+          <div className="section" ref={formRef}>
+            <div className="section-header">{editing ? "Edit your booking" : "Book a stay"}</div>
+            <form className="section-body booking-form" onSubmit={handleSubmit}>
+              <p className="item-meta">
+                {editing
+                  ? "Change the dates or notes below, then save. You can also tap a new first and last day on the calendar."
+                  : "Tap your first and last day on the calendar, or type the dates. Both days are yours, all day. To change a booking, tap it on the calendar."}
+              </p>
+              {error && <div className="auth-error" role="alert">{error}</div>}
+              <label>
+                First day
+                <input
+                  className="input"
+                  type="date"
+                  value={start}
+                  min={editing && editing.start_date < today ? editing.start_date : today}
+                  max={`${year}-12-31`}
+                  onChange={(e) => {
+                    setStart(e.target.value);
+                    if (!end || end < e.target.value) setEnd(e.target.value);
+                    setPickingEnd(false);
+                  }}
+                  required
+                />
+              </label>
+              <label>
+                Last day
+                <input
+                  className="input"
+                  type="date"
+                  value={end}
+                  min={start || today}
+                  max={`${year}-12-31`}
+                  onChange={(e) => {
+                    setEnd(e.target.value);
+                    setPickingEnd(false);
+                  }}
+                  required
+                />
+              </label>
+              <label>
+                Notes (optional, everyone can see these)
+                <textarea
+                  className="input"
+                  rows={2}
+                  maxLength={1000}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                />
+              </label>
+              {conflict && (
+                <div className="auth-error" role="alert">
+                  {bookerName(conflict)} has {formatRange(conflict.start_date, conflict.end_date)}.
+                </div>
+              )}
+              {!conflict && overLimitMonth > 0 && (
+                <div className="auth-error" role="alert">
+                  {overLimitLeft === 0
+                    ? `Your family has no days left in ${MONTHS[overLimitMonth - 1]}.`
+                    : `Your family only has ${overLimitLeft} ${overLimitLeft === 1 ? "day" : "days"} left in ${MONTHS[overLimitMonth - 1]}.`}{" "}
+                  You can book more starting June 1 at 9:00 am.
+                </div>
+              )}
+              <button className="btn" type="submit" disabled={saving || Boolean(conflict) || overLimitMonth > 0}>
+                {saving
+                  ? "Saving..."
+                  : editing
+                    ? "Save changes"
+                    : start && end && end >= start
+                      ? `Book ${countDays(start, end)} ${start === end ? "day" : "days"}`
+                      : "Book"}
+              </button>
+              {editing ? (
+                <>
                   <button
-                    className="btn-link btn-link--danger"
+                    className="btn btn--secondary"
                     type="button"
-                    onClick={() => setCanceling(editing)}
+                    onClick={clearForm}
                     disabled={saving}
                   >
-                    Cancel this booking
+                    Stop editing
                   </button>
-                </div>
-              </>
-            ) : (
-              start && (
-                <button className="btn-link" type="button" onClick={clearForm} disabled={saving}>
-                  Clear
-                </button>
-              )
-            )}
-          </form>
-        </div>
+                  <div className="booking-form-cancel">
+                    <button
+                      className="btn-link btn-link--danger"
+                      type="button"
+                      onClick={() => setCanceling(editing)}
+                      disabled={saving}
+                    >
+                      Cancel this booking
+                    </button>
+                  </div>
+                </>
+              ) : (
+                start && (
+                  <button
+                    className="btn btn--secondary"
+                    type="button"
+                    onClick={clearForm}
+                    disabled={saving}
+                  >
+                    Clear and start over
+                  </button>
+                )
+              )}
+            </form>
+          </div>
+        )}
 
         <div className="section">
           <div className="section-header">{isPastYear ? `Stays in ${viewYear}` : "Upcoming stays"}</div>
