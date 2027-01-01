@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getCabinPages, getCabins } from "@/lib/cabins";
+import { getCabinPages, getCabins, getChecklistItems } from "@/lib/cabins";
 import CabinTabs from "@/components/CabinTabs";
 import CabinInfo from "@/views/CabinInfo";
 import OpeningClosing from "@/views/OpeningClosing";
@@ -21,7 +21,12 @@ export default async function Page({ params }: PageProps) {
       <div className="main">
         <CabinTabs cabins={cabins} cabin={cabin} pages={pages} currentPage={page.slug} />
         {page.slug === "opening-closing" ? (
-          <OpeningClosing key={page.id} page={page} />
+          <OpeningClosing
+            key={page.id}
+            page={page}
+            cabinId={cabin.id}
+            items={await getChecklistItems(cabin.id)}
+          />
         ) : (
           <CabinInfo key={page.id} page={page} />
         )}

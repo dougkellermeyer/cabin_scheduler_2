@@ -14,7 +14,7 @@ A private scheduling app for the Kellermeyer and Aubrey family cabins, built wit
    yarn
    ```
 
-2. **Create a Supabase project** and run these in its SQL editor, in order: [`supabase/schema.sql`](supabase/schema.sql), [`supabase/002_cabins.sql`](supabase/002_cabins.sql), [`supabase/003_cabin_pages.sql`](supabase/003_cabin_pages.sql), then `supabase/seed.sql` (family emails and cabin addresses, not in git).
+2. **Create a Supabase project** and run these in its SQL editor, in order: [`supabase/schema.sql`](supabase/schema.sql), [`supabase/002_cabins.sql`](supabase/002_cabins.sql), [`supabase/003_cabin_pages.sql`](supabase/003_cabin_pages.sql), [`supabase/004_checklists.sql`](supabase/004_checklists.sql), then `supabase/seed.sql` (family emails and cabin addresses, not in git).
 
 3. **Configure env**
    ```

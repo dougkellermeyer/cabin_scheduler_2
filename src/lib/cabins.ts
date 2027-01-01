@@ -64,3 +64,22 @@ export async function getCabinPages(cabinId: string): Promise<CabinPage[]> {
   if (error) throw new Error(`Could not load cabin pages: ${error.message}`);
   return data as unknown as CabinPage[];
 }
+
+export type ChecklistItem = {
+  id: string;
+  list: "opening" | "closing";
+  text: string;
+  is_done: boolean;
+};
+
+export async function getChecklistItems(cabinId: string): Promise<ChecklistItem[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("checklist_items")
+    .select("id, list, text, is_done")
+    .eq("cabin_id", cabinId)
+    .order("created_at");
+
+  if (error) throw new Error(`Could not load checklists: ${error.message}`);
+  return data;
+}

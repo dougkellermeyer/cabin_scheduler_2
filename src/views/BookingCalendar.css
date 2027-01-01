@@ -81,13 +81,6 @@
 }
 
 /* ── Opening & closing checklists ── */
-.checklist-preview {
-  margin-bottom: 12px;
-  padding: 8px 12px;
-  background: var(--surface);
-  border-left: 4px solid var(--accent);
-}
-
 .checklists {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
