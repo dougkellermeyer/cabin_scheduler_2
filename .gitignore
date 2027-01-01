@@ -33,3 +33,6 @@ tsconfig.tsbuildinfo
 
 # Keep the example env file
 !.env.example
+
+# Family email addresses
+supabase/seed.sql

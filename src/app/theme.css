@@ -8,8 +8,9 @@ body {
   --font: Verdana, Geneva, sans-serif;
   --font-size: 10pt;
 
-  --accent: #ff6600; /* default; keep in sync with siteConfig.accentThemes[0] */
+  --accent: #166534; /* default; keep in sync with siteConfig.accentThemes[0] */
   --accent-hover: color-mix(in srgb, var(--accent) 80%, #000);
+  --accent-text: var(--accent); /* accent-colored text on the page background */
   --on-accent: #ffffff; /* text drawn on top of the accent color */
 
   --bg: #f6f6ef;      /* page background */
@@ -24,6 +25,7 @@ body {
 }
 
 body.dark-mode {
+  --accent-text: color-mix(in srgb, var(--accent) 55%, #fff);
   --bg: #1a1a1a;
   --surface: #2a2a2a;
   --border: #404040;
@@ -83,7 +85,7 @@ code {
 }
 
 .section-header a {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: none;
   font-weight: normal;
 }

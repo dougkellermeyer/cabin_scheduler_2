@@ -15,7 +15,7 @@ export type UserProfile = {
   id: string;
   role?: string;
   full_name?: string;
-  invite_code_used?: string;
+  family?: string;
   [key: string]: unknown;
 } | null;
 

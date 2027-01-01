@@ -24,16 +24,11 @@ const Login = () => {
   const redirectTo = searchParams?.get("from") || "/";
 
   useEffect(() => {
-    // Check for verification success
-    if (searchParams?.get("verified") === "true") {
-      setMessage("Email verified! You can now log in.");
-    }
-
     // Redirect if already authenticated
     if (isAuthenticated) {
       router.push(redirectTo);
     }
-  }, [isAuthenticated, redirectTo, router, searchParams]);
+  }, [isAuthenticated, redirectTo, router]);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -46,11 +41,7 @@ const Login = () => {
       window.location.href = redirectTo;
     } catch (err) {
       const message = getErrorMessage(err);
-      if (message.includes("Email not confirmed")) {
-        setError(
-          "Please verify your email before logging in. Check your inbox for the verification link."
-        );
-      } else if (message.includes("Invalid login credentials")) {
+      if (message.includes("Invalid login credentials")) {
         setError("Invalid email or password.");
       } else {
         setError(message);
@@ -152,21 +143,17 @@ const Login = () => {
               {loading ? "Logging in..." : "Log In"}
             </button>
 
-            <button
-              type="button"
-              className="auth-link-btn"
-              onClick={() => setShowForgotPassword(true)}
-            >
-              Forgot password?
-            </button>
+            {siteConfig.showForgotPassword && (
+              <button
+                type="button"
+                className="auth-link-btn"
+                onClick={() => setShowForgotPassword(true)}
+              >
+                Forgot password?
+              </button>
+            )}
           </form>
         )}
-
-        <div className="auth-footer">
-          <p>
-            Don&apos;t have an account? <Link href="/signup">Sign up</Link>
-          </p>
-        </div>
       </div>
     </div>
   );

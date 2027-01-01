@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../api/client';
+import ChangePassword from '../components/auth/ChangePassword';
 
 const Profile = () => {
     const { user, userProfile, isAdmin, fullName, refreshProfile } = useAuth();
@@ -17,7 +18,7 @@ const Profile = () => {
         if (!user || !nameInput.trim()) return;
         setNameSaving(true);
         await api.profile.update({ full_name: nameInput.trim() });
-        // Clears the "welcome" notification seeded at signup (supabase/schema.sql).
+        // Clears the "welcome" notification seeded by the new user trigger (supabase/schema.sql).
         await api.notifications.completeByType("welcome").catch(() => {});
         await refreshProfile();
         setNameSaving(false);
@@ -75,13 +76,14 @@ const Profile = () => {
                                 : 'Unknown'}
                         </span>
                     </div>
-                    {userProfile?.invite_code_used && (
+                    {userProfile?.family && (
                         <div className="profile-row">
-                            <span className="profile-label">Invite code</span>
-                            <span className="profile-value">{userProfile.invite_code_used}</span>
+                            <span className="profile-label">Family</span>
+                            <span className="profile-value">{userProfile.family}</span>
                         </div>
                     )}
                 </div>
+                <ChangePassword />
             </div>
         </div>
     );

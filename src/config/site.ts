@@ -13,26 +13,26 @@ export type NavItem = {
 };
 
 export const siteConfig = {
-  name: "My App",
-  description: "A Next.js + Supabase starter with auth, a sample feature, and theming.",
+  name: "Cabin Scheduler",
+  description: "Scheduling and info for the Kellermeyer and Aubrey family cabins.",
   url: "http://localhost:3000",
-  footer: "© My App",
+  footer: "",
 
-  // Signup requires a code from the `invite_codes` table when true.
-  inviteOnly: true,
+  // Shows "Forgot password?" on the login page. Set up custom SMTP in Supabase
+  // before turning this on, or the reset emails won't reach the family.
+  showForgotPassword: false,
 
   // Links shown in the header once signed in.
-  nav: [
-    { href: "/", label: "home" },
-    { href: "/items", label: "items" },
-  ] satisfies NavItem[],
+  // Empty because the cabin tabs handle navigation.
+  nav: [] as NavItem[],
 
   // Dark mode is on for new visitors when true.
-  defaultDarkMode: true,
+  defaultDarkMode: false,
 
   // Accent colors offered by the header color picker. The first entry is the
   // default and must match `--accent` in src/app/theme.css.
   accentThemes: [
+    { id: "dark-green", label: "Dark Green", hex: "#166534" },
     { id: "orange", label: "Orange", hex: "#ff6600" },
     { id: "blue", label: "Blue", hex: "#2563eb" },
     { id: "indigo", label: "Indigo", hex: "#4f46e5" },
@@ -40,6 +40,5 @@ export const siteConfig = {
     { id: "red", label: "Red", hex: "#dc2626" },
     { id: "yellow", label: "Yellow", hex: "#d97706" },
     { id: "green", label: "Green", hex: "#16a34a" },
-    { id: "dark-green", label: "Dark Green", hex: "#166534" },
   ] satisfies AccentTheme[],
 };

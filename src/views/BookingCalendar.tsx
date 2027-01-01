@@ -1,0 +1,429 @@
+"use client";
+
+import { useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/contexts/AuthContext";
+import { createClient } from "@/lib/supabase/client";
+import { getErrorMessage } from "@/lib/errors";
+import { useToast } from "@/hooks/useToast";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import type { Booking } from "@/lib/cabins";
+import {
+  MONTHS,
+  countDays,
+  daysInMonth,
+  firstWeekday,
+  formatRange,
+  toDateString,
+} from "@/lib/dates";
+
+const FAMILIES = ["Kellermeyer", "Aubrey"];
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MAX_DAYS = 14; // Display only. The limit is enforced in supabase/schema.sql.
+
+type BookingCalendarProps = {
+  cabinId: string;
+  bookings: Booking[];
+  now: string; // Eastern time, "YYYY-MM-DDTHH:mm"
+};
+
+const bookerName = (booking: Booking) => booking.booker?.full_name || booking.family;
+
+const formatStay = (start: string, end: string) => {
+  const days = countDays(start, end);
+  return `${formatRange(start, end)} (${days} ${days === 1 ? "day" : "days"})`;
+};
+
+const BookingCalendar = ({ cabinId, bookings, now }: BookingCalendarProps) => {
+  const today = now.slice(0, 10);
+  const year = Number(now.slice(0, 4));
+  const limitApplies = now < `${year}-06-01T09:00`;
+
+  const { user } = useAuth();
+  const router = useRouter();
+  const { showToast, toastElement } = useToast();
+
+  const [month, setMonth] = useState(Number(now.slice(5, 7)));
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [notes, setNotes] = useState("");
+  const [pickingEnd, setPickingEnd] = useState(false);
+  const [editing, setEditing] = useState<Booking | null>(null);
+  const [confirmingEdit, setConfirmingEdit] = useState(false);
+  const [canceling, setCanceling] = useState<Booking | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const formRef = useRef<HTMLDivElement>(null);
+
+  const bookingOn = (date: string) =>
+    bookings.find((b) => b.start_date <= date && date <= b.end_date);
+
+  const conflict =
+    start && end
+      ? bookings.find(
+          (b) => b.id !== editing?.id && b.start_date <= end && start <= b.end_date
+        )
+      : undefined;
+
+  const clearForm = () => {
+    setStart("");
+    setEnd("");
+    setNotes("");
+    setPickingEnd(false);
+    setEditing(null);
+    setConfirmingEdit(false);
+    setError("");
+  };
+
+  const startEditing = (booking: Booking) => {
+    setEditing(booking);
+    setStart(booking.start_date);
+    setEnd(booking.end_date);
+    setNotes(booking.notes ?? "");
+    setPickingEnd(false);
+    setError("");
+    // On phones the form is off screen, below the calendar.
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+
+  // First click picks the first day, a second click on a later day picks the last.
+  const pickDay = (date: string) => {
+    setError("");
+    if (pickingEnd && date >= start) {
+      setEnd(date);
+      setPickingEnd(false);
+    } else {
+      setStart(date);
+      setEnd(date);
+      setPickingEnd(true);
+    }
+  };
+
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const datesChanged =
+      editing && (start !== editing.start_date || end !== editing.end_date);
+    if (datesChanged) setConfirmingEdit(true);
+    else saveBooking();
+  };
+
+  const saveBooking = async () => {
+    setSaving(true);
+    setError("");
+
+    try {
+      const table = createClient().from("bookings");
+      const values = { start_date: start, end_date: end, notes: notes.trim() || null };
+      const { error: saveError } = editing
+        ? await table.update(values).eq("id", editing.id)
+        : await table.insert({ ...values, cabin_id: cabinId });
+
+      if (saveError) {
+        setError(
+          saveError.code === "23P01" // overlap constraint
+            ? "Someone else just booked some of those days. Pick different dates."
+            : saveError.message
+        );
+      } else {
+        showToast(editing ? "Booking updated" : "Booked!");
+        clearForm();
+      }
+      router.refresh();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setSaving(false);
+      setConfirmingEdit(false);
+    }
+  };
+
+  const handleCancelBooking = async (booking: Booking) => {
+    setSaving(true);
+    try {
+      const { error: deleteError } = await createClient()
+        .from("bookings")
+        .delete()
+        .eq("id", booking.id);
+      if (deleteError) throw new Error(deleteError.message);
+      showToast("Booking canceled");
+      if (editing?.id === booking.id) clearForm();
+    } catch (err) {
+      showToast(getErrorMessage(err), "error");
+    } finally {
+      setSaving(false);
+      setCanceling(null);
+      router.refresh();
+    }
+  };
+
+  const monthStart = toDateString(year, month, 1);
+  const monthEnd = toDateString(year, month, daysInMonth(year, month));
+
+  const daysBooked = (family: string) =>
+    bookings
+      .filter((b) => b.family === family && b.start_date <= monthEnd && b.end_date >= monthStart)
+      .reduce(
+        (total, b) =>
+          total +
+          countDays(
+            b.start_date > monthStart ? b.start_date : monthStart,
+            b.end_date < monthEnd ? b.end_date : monthEnd
+          ),
+        0
+      );
+
+  const upcoming = bookings.filter((b) => b.end_date >= today);
+
+  return (
+    <div className="booking-layout">
+      <div className="section calendar-section">
+        <div className="section-header">
+          <h1 className="booking-month">{MONTHS[month - 1]} {year}</h1>
+          <div className="family-totals">
+            {FAMILIES.map((family) => (
+              <span key={family} className="family-total">
+                <span className={`family-dot family-${family.toLowerCase()}`} />
+                {family}: {daysBooked(family)}
+                {limitApplies ? ` of ${MAX_DAYS}` : ""} days in {MONTHS[month - 1]}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="month-picker" role="group" aria-label="Month">
+          {MONTHS.map((name, i) => (
+            <button
+              key={name}
+              type="button"
+              aria-label={name}
+              aria-pressed={month === i + 1}
+              onClick={() => setMonth(i + 1)}
+            >
+              {name.slice(0, 3)}
+            </button>
+          ))}
+        </div>
+
+        <div className="calendar">
+          {WEEKDAYS.map((day) => (
+            <div key={day} className="calendar-weekday">{day}</div>
+          ))}
+          {Array.from({ length: firstWeekday(year, month) }, (_, i) => (
+            <div key={`before-${i}`} className="calendar-blank" />
+          ))}
+          {Array.from({ length: daysInMonth(year, month) }, (_, i) => {
+            const date = toDateString(year, month, i + 1);
+            const booking = bookingOn(date);
+            const taken = booking && booking.id !== editing?.id;
+            const mine = taken && booking.user_id === user?.id && booking.end_date >= today;
+            const selected = start && start <= date && date <= end;
+            const className = [
+              "calendar-day",
+              taken && `family-${booking.family.toLowerCase()}`,
+              mine && "calendar-day--mine",
+              selected && "calendar-day--selected",
+              date === today && "calendar-day--today",
+            ]
+              .filter(Boolean)
+              .join(" ");
+
+            return (
+              <button
+                key={date}
+                type="button"
+                className={className}
+                disabled={!mine && (Boolean(taken) || date < today)}
+                aria-pressed={Boolean(selected)}
+                title={taken ? booking.notes ?? undefined : undefined}
+                aria-label={`${MONTHS[month - 1]} ${i + 1}${mine ? ", edit your booking" : taken ? `, booked by ${bookerName(booking)}` : ""}`}
+                onClick={() => (mine ? startEditing(booking) : pickDay(date))}
+              >
+                <span className="calendar-day-number">{i + 1}</span>
+                {taken && (
+                  <span className="calendar-day-name">{bookerName(booking).split(" ")[0]}</span>
+                )}
+                {taken && booking.notes && (
+                  <span className="calendar-note">{booking.notes}</span>
+                )}
+              </button>
+            );
+          })}
+          {Array.from(
+            { length: (7 - ((firstWeekday(year, month) + daysInMonth(year, month)) % 7)) % 7 },
+            (_, i) => (
+              <div key={`after-${i}`} className="calendar-blank" />
+            )
+          )}
+        </div>
+      </div>
+
+      <div>
+        <div className="section" ref={formRef}>
+          <div className="section-header">{editing ? "Edit your booking" : "Book a stay"}</div>
+          <form className="section-body booking-form" onSubmit={handleSubmit}>
+            <p className="item-meta">
+              {editing
+                ? "Change the dates or notes below, then save. You can also tap a new first and last day on the calendar."
+                : "Tap your first and last day on the calendar, or type the dates. Both days are yours, all day. To change a booking, tap it on the calendar."}
+            </p>
+            {error && <div className="auth-error" role="alert">{error}</div>}
+            <label>
+              First day
+              <input
+                className="input"
+                type="date"
+                value={start}
+                min={editing && editing.start_date < today ? editing.start_date : today}
+                max={`${year}-12-31`}
+                onChange={(e) => {
+                  setStart(e.target.value);
+                  if (!end || end < e.target.value) setEnd(e.target.value);
+                  setPickingEnd(false);
+                }}
+                required
+              />
+            </label>
+            <label>
+              Last day
+              <input
+                className="input"
+                type="date"
+                value={end}
+                min={start || today}
+                max={`${year}-12-31`}
+                onChange={(e) => {
+                  setEnd(e.target.value);
+                  setPickingEnd(false);
+                }}
+                required
+              />
+            </label>
+            <label>
+              Notes (optional, everyone can see these)
+              <textarea
+                className="input"
+                rows={2}
+                maxLength={1000}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </label>
+            {conflict && (
+              <div className="auth-error" role="alert">
+                {bookerName(conflict)} has {formatRange(conflict.start_date, conflict.end_date)}.
+              </div>
+            )}
+            <button className="btn" type="submit" disabled={saving || Boolean(conflict)}>
+              {saving
+                ? "Saving..."
+                : editing
+                  ? "Save changes"
+                  : start && end && end >= start
+                    ? `Book ${countDays(start, end)} ${start === end ? "day" : "days"}`
+                    : "Book"}
+            </button>
+            {editing ? (
+              <>
+                <button
+                  className="btn btn--secondary"
+                  type="button"
+                  onClick={clearForm}
+                  disabled={saving}
+                >
+                  Stop editing
+                </button>
+                <div className="booking-form-cancel">
+                  <button
+                    className="btn-link btn-link--danger"
+                    type="button"
+                    onClick={() => setCanceling(editing)}
+                    disabled={saving}
+                  >
+                    Cancel this booking
+                  </button>
+                </div>
+              </>
+            ) : (
+              start && (
+                <button className="btn-link" type="button" onClick={clearForm} disabled={saving}>
+                  Clear
+                </button>
+              )
+            )}
+          </form>
+        </div>
+
+        <div className="section">
+          <div className="section-header">Upcoming stays</div>
+          {upcoming.length === 0 && <div className="section-body muted">Nothing booked yet.</div>}
+          {upcoming.map((b) => (
+            <div key={b.id} className="list-item">
+              <span className={`family-dot family-${b.family.toLowerCase()}`} />
+              <div className="item-content">
+                <div>{formatRange(b.start_date, b.end_date)}</div>
+                <div className="item-meta">{bookerName(b)}</div>
+                {b.notes && <div className="item-meta booking-notes">{b.notes}</div>}
+              </div>
+              {b.user_id === user?.id && (
+                <>
+                  <button
+                    className="btn-link"
+                    onClick={() => {
+                      setMonth(Number(b.start_date.slice(5, 7)));
+                      startEditing(b);
+                    }}
+                  >
+                    Edit
+                  </button>
+                  <button className="btn-link btn-link--danger" onClick={() => setCanceling(b)}>
+                    Cancel
+                  </button>
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+      {confirmingEdit && editing && (
+        <ConfirmDialog
+          title="Change your dates?"
+          keepLabel="Keep my original booking"
+          confirmLabel="Yes, change my dates"
+          busyLabel="Saving..."
+          busy={saving}
+          onKeep={clearForm}
+          onConfirm={saveBooking}
+          onDismiss={() => setConfirmingEdit(false)}
+        >
+          <dl className="confirm-dialog-change">
+            <dt>Original</dt>
+            <dd>{formatStay(editing.start_date, editing.end_date)}</dd>
+            <dt>New</dt>
+            <dd className="confirm-dialog-new">{formatStay(start, end)}</dd>
+          </dl>
+        </ConfirmDialog>
+      )}
+      {canceling && (
+        <ConfirmDialog
+          title="Are you sure you want to cancel?"
+          keepLabel="Keep my booking"
+          confirmLabel="Yes, cancel it"
+          busyLabel="Canceling..."
+          danger
+          busy={saving}
+          onKeep={() => setCanceling(null)}
+          onConfirm={() => handleCancelBooking(canceling)}
+        >
+          <p className="confirm-dialog-dates">
+            {formatStay(canceling.start_date, canceling.end_date)}
+          </p>
+          <p>These days will open up for anyone to book.</p>
+        </ConfirmDialog>
+      )}
+      {toastElement}
+    </div>
+  );
+};
+
+export default BookingCalendar;

@@ -54,42 +54,6 @@ const fetchAPI = async <T>(
   }
 };
 
-type QueryParams = Record<string, string | number | boolean>;
-
-const toQueryString = (params: QueryParams) =>
-  new URLSearchParams(
-    Object.entries(params).map(([key, value]) => [key, String(value)])
-  ).toString();
-
-// Items API — the sample feature. Copy this shape for your own resources.
-export type Item = {
-  id: string;
-  title: string;
-  done: boolean;
-  created_at: string;
-};
-
-export const itemsAPI = {
-  getAll: () => fetchAPI<Item[]>("/items"),
-
-  create: (title: string) =>
-    fetchAPI<Item>("/items", {
-      method: "POST",
-      body: JSON.stringify({ title }),
-    }),
-
-  update: (id: string, data: Partial<Pick<Item, "title" | "done">>) =>
-    fetchAPI<Item>(`/items?id=${encodeURIComponent(id)}`, {
-      method: "PUT",
-      body: JSON.stringify(data),
-    }),
-
-  delete: (id: string) =>
-    fetchAPI(`/items?id=${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    }),
-};
-
 // Profile API
 export const profileAPI = {
   update: (data: { full_name?: string }) =>
@@ -118,7 +82,6 @@ export const notificationsAPI = {
 
 // Export combined API object
 export const api = {
-  items: itemsAPI,
   profile: profileAPI,
   notifications: notificationsAPI,
 };

@@ -25,7 +25,7 @@
   display: inline-block;
   font-size: 18pt;
   font-weight: bold;
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: none;
   margin-bottom: 16px;
 }
@@ -39,30 +39,6 @@
   font-weight: bold;
   color: var(--text);
   margin: 0 0 8px 0;
-}
-
-.auth-steps {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-size: 9pt;
-  color: var(--muted);
-  margin-top: 12px;
-}
-
-.auth-steps .step {
-  padding: 4px 8px;
-  border-radius: 2px;
-}
-
-.auth-steps .step.active {
-  color: var(--accent);
-  font-weight: bold;
-}
-
-.auth-steps .step-divider {
-  color: #cccccc;
 }
 
 .auth-error {
@@ -140,12 +116,6 @@
   border-color: var(--accent);
 }
 
-.form-hint {
-  font-size: 8pt;
-  color: var(--muted);
-  margin-top: 4px;
-}
-
 .auth-btn {
   width: 100%;
   padding: 12px;
@@ -175,7 +145,7 @@
   font-family: var(--font);
   font-size: 9pt;
   background: none;
-  color: var(--accent);
+  color: var(--accent-text);
   border: none;
   cursor: pointer;
   margin-top: 8px;
@@ -195,41 +165,12 @@
 }
 
 .auth-footer a {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: none;
 }
 
 .auth-footer a:hover {
   text-decoration: underline;
-}
-
-.invite-badge {
-  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
-  border: 1px solid var(--accent);
-  padding: 8px 12px;
-  font-size: 9pt;
-  color: var(--text);
-  margin-bottom: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.invite-badge strong {
-  color: var(--accent);
-}
-
-.change-code-btn {
-  background: none;
-  border: none;
-  color: var(--muted);
-  font-size: 8pt;
-  cursor: pointer;
-  text-decoration: underline;
-}
-
-.change-code-btn:hover {
-  color: var(--accent);
 }
 
 /* Loading state */
@@ -286,14 +227,5 @@ body.dark-mode .form-group input {
 @media (max-width: 480px) {
   .auth-box {
     padding: 24px 16px;
-  }
-
-  .auth-steps {
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  .auth-steps .step-divider {
-    transform: rotate(90deg);
   }
 }

@@ -291,14 +291,18 @@ const Header = () => {
               <span className="mobile-menu-email">{user?.email}</span>
               {isAdmin && <span className="admin-badge">admin</span>}
             </div>
-            <div className="mobile-menu-divider"></div>
-            <nav className="mobile-nav">
-              {siteConfig.nav.map((item) => (
-                <Link key={item.href} href={item.href} onClick={() => setMobileMenuOpen(false)}>
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
+            {siteConfig.nav.length > 0 && (
+              <>
+                <div className="mobile-menu-divider"></div>
+                <nav className="mobile-nav">
+                  {siteConfig.nav.map((item) => (
+                    <Link key={item.href} href={item.href} onClick={() => setMobileMenuOpen(false)}>
+                      {item.label}
+                    </Link>
+                  ))}
+                </nav>
+              </>
+            )}
             <div className="mobile-menu-divider"></div>
             <button className="mobile-menu-item" onClick={handleProfileClick}>
               Profile

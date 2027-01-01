@@ -1,9 +1,9 @@
-# Web App Auth Template
+# Cabin Scheduler
 
-A Next.js 15 + Supabase starter with:
+A private scheduling app for the Kellermeyer and Aubrey family cabins, built with Next.js 15 and Supabase. It includes:
 
-- **Auth**: email/password signup with email verification, login, password reset, optional invite codes, protected routes (middleware + client guard), and admin roles.
-- **A sample feature**: per-user "items" CRUD (page → API client → route handler → table with row-level security) to copy for your own resources.
+- **Auth**: login-only accounts (people are added by hand), password reset, protected routes (middleware + client guard), and admin roles.
+- **Cabin calendars**: a tab per cabin. Each family only sees the cabins shared with it. Evanswood can be booked; Kellermeyer Camp is info only for now.
 - **Notifications**: a header bell backed by a `notifications` table. New users get a welcome notification.
 - **Theming**: light/dark mode and a user-pickable accent colour, driven by CSS tokens.
 
@@ -14,7 +14,7 @@ A Next.js 15 + Supabase starter with:
    yarn
    ```
 
-2. **Create a Supabase project** and run [`supabase/schema.sql`](supabase/schema.sql) in its SQL editor. It creates the tables, row-level security policies and the signup trigger.
+2. **Create a Supabase project** and run these in its SQL editor, in order: [`supabase/schema.sql`](supabase/schema.sql), [`supabase/002_cabins.sql`](supabase/002_cabins.sql), [`supabase/003_cabin_pages.sql`](supabase/003_cabin_pages.sql), then `supabase/seed.sql` (family emails and cabin addresses, not in git).
 
 3. **Configure env**
    ```
@@ -22,12 +22,13 @@ A Next.js 15 + Supabase starter with:
    ```
    Fill in `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` from Supabase → Project Settings → API.
 
-4. **Set Supabase auth URLs.** Under Authentication → URL Configuration, set the Site URL (e.g. `http://localhost:3000`) and add `http://localhost:3000/**` to Redirect URLs so the verification and password-reset links work.
+4. **Set Supabase auth URLs.** Under Authentication → URL Configuration, set the Site URL (e.g. `http://localhost:3000`) and add `http://localhost:3000/**` to Redirect URLs so the password-reset links work.
 
-5. **Create an invite code** (signup is invite-only by default):
-   ```sql
-   insert into public.invite_codes (code, uses_remaining) values ('WELCOME', 10);
-   ```
+5. **Add people.** There is no signup page. For each person:
+   1. Add their email, name and family to `family_members`. The first batch is in `supabase/seed.sql`, which is not in git.
+   2. In Supabase, go to Authentication → Users → Add user and create their login with a temporary password. They can change it on their profile page. "Forgot password?" is hidden on the login page; to bring it back, set up custom SMTP in Supabase and set `showForgotPassword: true` in `src/config/site.ts`.
+
+   Also turn off "Allow new users to sign up" in Supabase's Auth settings.
 
 6. **Run**
    ```
@@ -41,12 +42,8 @@ A Next.js 15 + Supabase starter with:
 | App name, description, footer, nav links, default dark mode, accent palette | [`src/config/site.ts`](src/config/site.ts) |
 | Colours, fonts, spacing tokens | [`src/app/theme.css`](src/app/theme.css) |
 | Favicon | [`src/app/icon.svg`](src/app/icon.svg) |
-| Signed-in home page | [`src/views/Home.tsx`](src/views/Home.tsx) |
+| Cabin page and calendar | [`src/app/(app)/[cabin]/page.tsx`](<src/app/(app)/[cabin]/page.tsx>), [`BookingCalendar.tsx`](src/views/BookingCalendar.tsx) |
 | Profile columns | `user_profiles` in the schema, [`AuthContext.tsx`](src/contexts/AuthContext.tsx), [`/api/profile`](src/app/api/profile/route.ts) |
-
-### Turning off invite codes
-
-Set `inviteOnly: false` in `src/config/site.ts` **and** `require_invite := false` in `handle_new_user()` in the schema. The database check stops people from bypassing the form by calling Supabase directly.
 
 ### Admins
 
@@ -55,24 +52,18 @@ update public.user_profiles set role = 'admin' where id = '<user uuid>';
 ```
 Users can't change their own role: column grants only allow them to update `full_name`. Use `isAdmin` from `useAuth()` on the client and `isAdminUser()` from `src/lib/auth.ts` on the server.
 
-### Adding a feature
+### Cabins
 
-Follow the items example:
+Cabins are rows in the `cabins` table. `visible_to` limits one to a single family (null means both), and `is_bookable` turns on its calendar. The booking rules are enforced in the database, so the calendar only displays them.
 
-1. Add a table and RLS policies to `supabase/schema.sql`. Copy the `items` block.
-2. Add a route handler under `src/app/api/<name>/route.ts`. Start with `requireUser()`.
-3. Add typed calls to `src/api/client.ts`.
-4. Add a page in `src/app/(app)/<name>/page.tsx`. Everything under `(app)` is behind login and gets the header/footer.
-5. Add it to `nav` in `src/config/site.ts`.
-
-Then delete the items sample when you no longer need it: the `items` block in the schema, `src/app/api/items`, `src/app/(app)/items`, `src/views/Items.tsx`, `itemsAPI`, and the card on Home.
+The info tabs (Opening & closing, Wi-Fi) are rows in `cabin_pages`. Anyone who can see a cabin can edit its pages on the site. To add a tab, see the top of `supabase/003_cabin_pages.sql`.
 
 ### Sending notifications
 
 Insert rows from SQL, a trigger, or server code using the service role key:
 ```sql
 insert into public.notifications (user_id, type, message, action_url)
-values ('<user uuid>', 'reminder', 'Something needs your attention', '/items');
+values ('<user uuid>', 'reminder', 'Something needs your attention', '/');
 ```
 Call `api.notifications.completeByType('<type>')` once the user has done the thing. See `Profile.tsx` for an example.
 
@@ -81,9 +72,9 @@ Call `api.notifications.completeByType('<type>')` once the user has done the thi
 ```
 src/
   app/
-    (auth)/        login, signup, reset-password + server actions
-    (app)/         signed-in pages (home, items, profile)
-    api/           route handlers (items, notifications, profile)
+    (auth)/        login, reset-password + server actions
+    (app)/         signed-in pages (cabins, profile)
+    api/           route handlers (notifications, profile)
     theme.css      design tokens + shared styles
   config/site.ts   branding and app-level switches
   contexts/        AuthContext (user, profile, signOut, updatePassword)
