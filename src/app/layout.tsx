@@ -1,0 +1,60 @@
+import "./globals.css";
+import Providers from "./providers";
+import type { ReactNode } from "react";
+import { createClient } from "@/lib/supabase/server";
+import { siteConfig } from "@/config/site";
+import { themeInitScript } from "@/lib/theme";
+
+export const metadata = {
+  title: siteConfig.name,
+  description: siteConfig.description,
+  metadataBase: new URL(siteConfig.url),
+  openGraph: {
+    title: siteConfig.name,
+    description: siteConfig.description,
+    url: siteConfig.url,
+    siteName: siteConfig.name,
+    type: "website",
+  },
+};
+
+type RootLayoutProps = {
+  children: ReactNode;
+};
+
+export default async function RootLayout({ children }: RootLayoutProps) {
+  let user = null;
+  let userProfile = null;
+
+  try {
+    const supabase = await createClient();
+
+    const {
+      data: { user: authUser },
+    } = await supabase.auth.getUser();
+    user = authUser;
+
+    if (user) {
+      const { data } = await supabase
+        .from("user_profiles")
+        .select("*")
+        .eq("id", user.id)
+        .single();
+      userProfile = data;
+    }
+  } catch (error) {
+    // Auth fetch failed, continue with null user
+    console.error("Error fetching user in layout:", error);
+  }
+
+  return (
+    <html lang="en">
+      <body suppressHydrationWarning>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <Providers initialUser={user} initialProfile={userProfile}>
+          {children}
+        </Providers>
+      </body>
+    </html>
+  );
+}
