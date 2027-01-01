@@ -31,14 +31,13 @@ export async function getCabins(): Promise<Cabin[]> {
   return data;
 }
 
-export async function getBookings(cabinId: string, year: string): Promise<Booking[]> {
+// Every year, so the calendar can look back at who booked before.
+export async function getBookings(cabinId: string): Promise<Booking[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("bookings")
     .select("id, user_id, family, start_date, end_date, notes, booker:user_profiles(full_name)")
     .eq("cabin_id", cabinId)
-    .gte("start_date", `${year}-01-01`)
-    .lte("start_date", `${year}-12-31`)
     .order("start_date");
 
   if (error) throw new Error(`Could not load bookings: ${error.message}`);

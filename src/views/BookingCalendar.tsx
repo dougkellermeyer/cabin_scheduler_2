@@ -38,13 +38,17 @@ const formatStay = (start: string, end: string) => {
 const BookingCalendar = ({ cabinId, bookings, now }: BookingCalendarProps) => {
   const today = now.slice(0, 10);
   const year = Number(now.slice(0, 4));
-  const limitApplies = now < `${year}-06-01T09:00`;
+  // Past years are view only. Last year is always reachable, older ones if they have stays.
+  const firstYear = Math.min(year - 1, ...bookings.map((b) => Number(b.start_date.slice(0, 4))));
 
   const { user } = useAuth();
   const router = useRouter();
   const { showToast, toastElement } = useToast();
 
+  const [viewYear, setViewYear] = useState(year);
   const [month, setMonth] = useState(Number(now.slice(5, 7)));
+  const isPastYear = viewYear < year;
+  const limitApplies = !isPastYear && now < `${year}-06-01T09:00`;
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [notes, setNotes] = useState("");
@@ -55,6 +59,16 @@ const BookingCalendar = ({ cabinId, bookings, now }: BookingCalendarProps) => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const formRef = useRef<HTMLDivElement>(null);
+
+  const stepMonth = (step: 1 | -1) => {
+    const next = month + step;
+    if (next < 1 || next > 12) {
+      setViewYear(viewYear + step);
+      setMonth(next < 1 ? 12 : 1);
+    } else {
+      setMonth(next);
+    }
+  };
 
   const bookingOn = (date: string) =>
     bookings.find((b) => b.start_date <= date && date <= b.end_date);
@@ -157,8 +171,8 @@ const BookingCalendar = ({ cabinId, bookings, now }: BookingCalendarProps) => {
     }
   };
 
-  const monthStart = toDateString(year, month, 1);
-  const monthEnd = toDateString(year, month, daysInMonth(year, month));
+  const monthStart = toDateString(viewYear, month, 1);
+  const monthEnd = toDateString(viewYear, month, daysInMonth(viewYear, month));
 
   const daysBooked = (family: string) =>
     bookings
@@ -173,13 +187,38 @@ const BookingCalendar = ({ cabinId, bookings, now }: BookingCalendarProps) => {
         0
       );
 
-  const upcoming = bookings.filter((b) => b.end_date >= today);
+  const listed = bookings.filter((b) =>
+    isPastYear ? b.start_date.startsWith(`${viewYear}-`) : b.end_date >= today
+  );
 
   return (
     <div className="booking-layout">
       <div className="section calendar-section">
         <div className="section-header">
-          <h1 className="booking-month">{MONTHS[month - 1]} {year}</h1>
+          <div className="month-nav">
+            <button
+              type="button"
+              aria-label="Previous month"
+              disabled={viewYear === firstYear && month === 1}
+              onClick={() => stepMonth(-1)}
+            >
+              &lsaquo;
+            </button>
+            <button
+              type="button"
+              aria-label="Next month"
+              disabled={viewYear === year && month === 12}
+              onClick={() => stepMonth(1)}
+            >
+              &rsaquo;
+            </button>
+            <h1 className="booking-month">{MONTHS[month - 1]} {viewYear}</h1>
+            {isPastYear && (
+              <button className="month-nav-back" type="button" onClick={() => setViewYear(year)}>
+                Back to {year}
+              </button>
+            )}
+          </div>
           <div className="family-totals">
             {FAMILIES.map((family) => (
               <span key={family} className="family-total">
@@ -209,11 +248,11 @@ const BookingCalendar = ({ cabinId, bookings, now }: BookingCalendarProps) => {
           {WEEKDAYS.map((day) => (
             <div key={day} className="calendar-weekday">{day}</div>
           ))}
-          {Array.from({ length: firstWeekday(year, month) }, (_, i) => (
+          {Array.from({ length: firstWeekday(viewYear, month) }, (_, i) => (
             <div key={`before-${i}`} className="calendar-blank" />
           ))}
-          {Array.from({ length: daysInMonth(year, month) }, (_, i) => {
-            const date = toDateString(year, month, i + 1);
+          {Array.from({ length: daysInMonth(viewYear, month) }, (_, i) => {
+            const date = toDateString(viewYear, month, i + 1);
             const booking = bookingOn(date);
             const taken = booking && booking.id !== editing?.id;
             const mine = taken && booking.user_id === user?.id && booking.end_date >= today;
@@ -250,7 +289,7 @@ const BookingCalendar = ({ cabinId, bookings, now }: BookingCalendarProps) => {
             );
           })}
           {Array.from(
-            { length: (7 - ((firstWeekday(year, month) + daysInMonth(year, month)) % 7)) % 7 },
+            { length: (7 - ((firstWeekday(viewYear, month) + daysInMonth(viewYear, month)) % 7)) % 7 },
             (_, i) => (
               <div key={`after-${i}`} className="calendar-blank" />
             )
@@ -355,9 +394,13 @@ const BookingCalendar = ({ cabinId, bookings, now }: BookingCalendarProps) => {
         </div>
 
         <div className="section">
-          <div className="section-header">Upcoming stays</div>
-          {upcoming.length === 0 && <div className="section-body muted">Nothing booked yet.</div>}
-          {upcoming.map((b) => (
+          <div className="section-header">{isPastYear ? `Stays in ${viewYear}` : "Upcoming stays"}</div>
+          {listed.length === 0 && (
+            <div className="section-body muted">
+              {isPastYear ? `No stays recorded for ${viewYear}.` : "Nothing booked yet."}
+            </div>
+          )}
+          {listed.map((b) => (
             <div key={b.id} className="list-item">
               <span className={`family-dot family-${b.family.toLowerCase()}`} />
               <div className="item-content">
@@ -365,11 +408,12 @@ const BookingCalendar = ({ cabinId, bookings, now }: BookingCalendarProps) => {
                 <div className="item-meta">{bookerName(b)}</div>
                 {b.notes && <div className="item-meta booking-notes">{b.notes}</div>}
               </div>
-              {b.user_id === user?.id && (
+              {b.user_id === user?.id && !isPastYear && (
                 <>
                   <button
                     className="btn-link"
                     onClick={() => {
+                      setViewYear(year);
                       setMonth(Number(b.start_date.slice(5, 7)));
                       startEditing(b);
                     }}

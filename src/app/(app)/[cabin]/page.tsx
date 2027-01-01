@@ -20,14 +20,13 @@ export default async function Page({ params }: PageProps) {
     redirect(`/${cabin.slug}/${pages[0].slug}`);
   }
 
-  const now = easternNow();
-  const bookings = await getBookings(cabin.id, now.slice(0, 4));
+  const bookings = await getBookings(cabin.id);
 
   return (
     <div className="container container--wide">
       <div className="main">
         <CabinTabs cabins={cabins} cabin={cabin} pages={pages} />
-        <BookingCalendar cabinId={cabin.id} bookings={bookings} now={now} />
+        <BookingCalendar cabinId={cabin.id} bookings={bookings} now={easternNow()} />
       </div>
     </div>
   );

@@ -18,8 +18,10 @@ const CabinTabs = ({ cabins, cabin, pages, currentPage }: CabinTabsProps) => (
           className="cabin-tab"
           aria-current={c.id === cabin.id ? "true" : undefined}
         >
-          <span className="cabin-tab-name">{c.name}</span>
-          {c.nickname && <span>&ldquo;{c.nickname}&rdquo;</span>}
+          <span className="cabin-tab-title">
+            <span className="cabin-tab-name">{c.name}</span>
+            {c.nickname && <span>&ldquo;{c.nickname}&rdquo;</span>}
+          </span>
           {c.address && <span className="cabin-tab-address">{c.address}</span>}
         </Link>
       ))}
